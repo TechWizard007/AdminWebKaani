@@ -1,0 +1,581 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Ka-ani Admin - Dashboard</title>
+    <link rel="stylesheet" href="styles.css">
+    <script src="config.js"></script>
+    <script src="auth.js"></script>
+    <script>
+        // Update module count on dashboard
+        async function updateModuleCount() {
+            try {
+                const response = await fetch(`${SUPABASE_URL}/rest/v1/modules?select=id`, {
+                    method: 'GET',
+                    headers: {
+                        'apikey': SUPABASE_ANON_KEY,
+                        'Authorization': `Bearer ${SUPABASE_ANON_KEY}`,
+                        'Content-Type': 'application/json',
+                        'Prefer': 'count=exact'
+                    }
+                });
+                
+                if (response.ok) {
+                    const contentRange = response.headers.get('content-range');
+                    let count = '0';
+                    
+                    if (contentRange) {
+                        const parts = contentRange.split('/');
+                        if (parts.length > 1) {
+                            count = parts[1] || '0';
+                        }
+                    }
+                    
+                    if (count === '0' || !contentRange) {
+                        const modules = await response.json();
+                        count = Array.isArray(modules) ? modules.length.toString() : '0';
+                    }
+                    
+                    const countElement = document.getElementById('totalModulesCount');
+                    if (countElement) {
+                        countElement.textContent = count;
+                    }
+                }
+            } catch (error) {
+                console.error('Error updating module count:', error);
+            }
+        }
+
+        async function updateQuizCardCount() {
+            const quizCountElement = document.getElementById('totalQuizzesCount');
+            if (!quizCountElement) return;
+
+            try {
+                const response = await fetch(`${SUPABASE_URL}/rest/v1/quiz_questions?select=id`, {
+                    method: 'GET',
+                    headers: {
+                        'apikey': SUPABASE_ANON_KEY,
+                        'Authorization': `Bearer ${SUPABASE_ANON_KEY}`,
+                        'Content-Type': 'application/json',
+                        'Prefer': 'count=exact'
+                    }
+                });
+
+                if (!response.ok) throw new Error('Failed to fetch quizzes');
+
+                const contentRange = response.headers.get('content-range');
+                let count = '0';
+
+                if (contentRange) {
+                    const parts = contentRange.split('/');
+                    if (parts.length > 1) {
+                        count = parts[1] || '0';
+                    }
+                } else {
+                    const data = await response.json();
+                    count = Array.isArray(data) ? data.length.toString() : '0';
+                }
+
+                quizCountElement.textContent = count;
+            } catch (error) {
+                console.error('Error updating quiz count:', error);
+            }
+        }
+
+        // Update learning progress percentage and progress bar
+        async function updateLearningProgress() {
+            const progressValueElement = document.getElementById('learningProgressValue');
+            const progressFillElement = document.getElementById('learningProgressFill');
+            
+            if (!progressValueElement || !progressFillElement) {
+                console.warn('Learning progress elements not found');
+                return;
+            }
+
+            try {
+                // Use database function to get learning progress percentage
+                const response = await fetch(`${SUPABASE_URL}/rest/v1/rpc/get_learning_progress`, {
+                    method: 'POST',
+                    headers: {
+                        'apikey': SUPABASE_ANON_KEY,
+                        'Authorization': `Bearer ${SUPABASE_ANON_KEY}`,
+                        'Content-Type': 'application/json'
+                    },
+                    body: JSON.stringify({})
+                });
+
+                if (!response.ok) {
+                    const errorText = await response.text();
+                    console.error('RPC call failed:', response.status, errorText);
+                    throw new Error(`RPC call failed: ${response.status}`);
+                }
+
+                const result = await response.json();
+                const progress = parseFloat(result) || 0;
+                
+                // Update percentage text
+                progressValueElement.textContent = `${progress.toFixed(1)}%`;
+                
+                // Update progress bar width
+                progressFillElement.style.width = `${Math.min(progress, 100)}%`;
+                
+                console.log('Learning progress:', progress);
+            } catch (error) {
+                console.error('Error updating learning progress:', error);
+                
+                // Fallback: calculate manually
+                try {
+                    // Get total modules with quizzes
+                    const modulesResponse = await fetch(`${SUPABASE_URL}/rest/v1/quiz_questions?select=module_id`, {
+                        method: 'GET',
+                        headers: {
+                            'apikey': SUPABASE_ANON_KEY,
+                            'Authorization': `Bearer ${SUPABASE_ANON_KEY}`,
+                            'Content-Type': 'application/json'
+                        }
+                    });
+
+                    // Get completed modules (modules with quiz scores)
+                    const scoresResponse = await fetch(`${SUPABASE_URL}/rest/v1/quiz_scores?select=module_id&module_id=not.is.null`, {
+                        method: 'GET',
+                        headers: {
+                            'apikey': SUPABASE_ANON_KEY,
+                            'Authorization': `Bearer ${SUPABASE_ANON_KEY}`,
+                            'Content-Type': 'application/json'
+                        }
+                    });
+
+                    if (modulesResponse.ok && scoresResponse.ok) {
+                        const modules = await modulesResponse.json();
+                        const scores = await scoresResponse.json();
+                        
+                        // Get unique module IDs
+                        const uniqueModules = [...new Set(modules.map(m => m.module_id))];
+                        const uniqueCompleted = [...new Set(scores.map(s => s.module_id))];
+                        
+                        const totalModules = uniqueModules.length;
+                        const completedModules = uniqueCompleted.length;
+                        
+                        const progress = totalModules > 0 ? (completedModules / totalModules) * 100 : 0;
+                        
+                        progressValueElement.textContent = `${progress.toFixed(1)}%`;
+                        progressFillElement.style.width = `${Math.min(progress, 100)}%`;
+                    } else {
+                        progressValueElement.textContent = '0%';
+                        progressFillElement.style.width = '0%';
+                    }
+                } catch (fallbackError) {
+                    console.error('Fallback calculation failed:', fallbackError);
+                    progressValueElement.textContent = '0%';
+                    progressFillElement.style.width = '0%';
+                }
+            }
+        }
+
+        // Update active students count in real-time
+        async function updateActiveStudentsCount() {
+            const activeStudentsElement = document.getElementById('activeStudentsCount');
+            if (!activeStudentsElement) {
+                console.warn('Active students count element not found');
+                return;
+            }
+
+            try {
+                // Use database function to count all users
+                const response = await fetch(`${SUPABASE_URL}/rest/v1/rpc/get_active_students_count`, {
+                    method: 'POST',
+                    headers: {
+                        'apikey': SUPABASE_ANON_KEY,
+                        'Authorization': `Bearer ${SUPABASE_ANON_KEY}`,
+                        'Content-Type': 'application/json'
+                    },
+                    body: JSON.stringify({})
+                });
+
+                if (!response.ok) {
+                    const errorText = await response.text();
+                    console.error('RPC call failed:', response.status, errorText);
+                    throw new Error(`RPC call failed: ${response.status}`);
+                }
+
+                const result = await response.json();
+                const count = (typeof result === 'number') ? result : (result?.count || result || 0);
+                console.log('Total students count:', count);
+                activeStudentsElement.textContent = count.toString();
+            } catch (error) {
+                console.error('Error updating active students count:', error);
+                
+                // Fallback: count all users
+                try {
+                    console.log('Trying fallback method...');
+                    const fallbackResponse = await fetch(`${SUPABASE_URL}/rest/v1/users?select=id`, {
+                        method: 'GET',
+                        headers: {
+                            'apikey': SUPABASE_ANON_KEY,
+                            'Authorization': `Bearer ${SUPABASE_ANON_KEY}`,
+                            'Content-Type': 'application/json',
+                            'Prefer': 'count=exact'
+                        }
+                    });
+
+                    if (fallbackResponse.ok) {
+                        const contentRange = fallbackResponse.headers.get('content-range');
+                        let count = '0';
+
+                        if (contentRange) {
+                            const parts = contentRange.split('/');
+                            if (parts.length > 1) {
+                                count = parts[1] || '0';
+                            }
+                        } else {
+                            const users = await fallbackResponse.json();
+                            count = Array.isArray(users) ? users.length.toString() : '0';
+                        }
+
+                        console.log('Total students (fallback):', count);
+                        activeStudentsElement.textContent = count;
+                    } else {
+                        console.error('Fallback response not OK:', fallbackResponse.status);
+                        activeStudentsElement.textContent = '0';
+                    }
+                } catch (fallbackError) {
+                    console.error('Fallback query also failed:', fallbackError);
+                    activeStudentsElement.textContent = '0';
+                }
+            }
+        }
+
+        // Load recent activity from activity_logs table
+        async function updateRecentActivity() {
+            const activityList = document.getElementById('recentActivityList');
+            if (!activityList) return;
+
+            activityList.innerHTML = '<div class="activity-item loading">Loading recent activity...</div>';
+
+            try {
+                const response = await fetch(`${SUPABASE_URL}/rest/v1/activity_logs?select=*&order=created_at.desc&limit=5`, {
+                    method: 'GET',
+                    headers: {
+                        'apikey': SUPABASE_ANON_KEY,
+                        'Authorization': `Bearer ${SUPABASE_ANON_KEY}`,
+                        'Content-Type': 'application/json'
+                    }
+                });
+
+                if (!response.ok) {
+                    throw new Error('Failed to fetch recent activity');
+                }
+
+                const activities = await response.json();
+
+                if (!activities.length) {
+                    activityList.innerHTML = '<div class="activity-item empty">No recent activity yet.</div>';
+                    return;
+                }
+
+                activityList.innerHTML = '';
+                activities.forEach(activity => {
+                    const timeAgo = formatRelativeTime(activity.created_at);
+                    const typeLabel = activity.entity_type === 'quiz' ? 'Quiz' : 'Module';
+                    const dotClass = activity.entity_type === 'quiz' ? 'blue' : 'green';
+                    const actionLabel = `${typeLabel} ${activity.action}`;
+                    const description = activity.title || '';
+                    const detailText = activity.details || '';
+                    const item = document.createElement('div');
+                    item.className = 'activity-item';
+                    item.innerHTML = `
+                        <span class="activity-dot ${dotClass}"></span>
+                        <div class="activity-text-group">
+                            <span class="activity-text">${actionLabel}</span>
+                            ${description ? `<span class="activity-description">${description}</span>` : ''}
+                            ${detailText ? `<span class="activity-description">${detailText}</span>` : ''}
+                        </div>
+                        <span class="activity-time">${timeAgo}</span>
+                    `;
+                    activityList.appendChild(item);
+                });
+            } catch (error) {
+                console.error('Error loading recent activity:', error);
+                activityList.innerHTML = '<div class="activity-item error">Failed to load activity. Please refresh.</div>';
+            }
+        }
+
+        async function clearRecentActivity() {
+            if (!confirm('Clear all recent activity entries? This action cannot be undone.')) {
+                return;
+            }
+
+            try {
+                const response = await fetch(`${SUPABASE_URL}/rest/v1/activity_logs?id=not.is.null`, {
+                    method: 'DELETE',
+                    headers: {
+                        'apikey': SUPABASE_ANON_KEY,
+                        'Authorization': `Bearer ${SUPABASE_ANON_KEY}`,
+                        'Content-Type': 'application/json'
+                    }
+                });
+
+                if (!response.ok) {
+                    throw new Error('Failed to clear recent activity');
+                }
+
+                updateRecentActivity();
+            } catch (error) {
+                console.error('Error clearing recent activity:', error);
+                alert('Failed to clear activity. Please try again.');
+            }
+        }
+
+        function formatRelativeTime(timestamp) {
+            if (!timestamp) return 'Just now';
+            const now = new Date();
+            const time = new Date(timestamp);
+            const diffMs = now - time;
+
+            const minutes = Math.floor(diffMs / (1000 * 60));
+            const hours = Math.floor(diffMs / (1000 * 60 * 60));
+            const days = Math.floor(diffMs / (1000 * 60 * 60 * 24));
+
+            if (minutes < 1) return 'Just now';
+            if (minutes < 60) return `${minutes} minute${minutes === 1 ? '' : 's'} ago`;
+            if (hours < 24) return `${hours} hour${hours === 1 ? '' : 's'} ago`;
+            if (days < 7) return `${days} day${days === 1 ? '' : 's'} ago`;
+            return time.toLocaleDateString();
+        }
+
+        document.addEventListener('DOMContentLoaded', function() {
+            updateModuleCount();
+            updateQuizCardCount();
+            updateActiveStudentsCount();
+            updateLearningProgress();
+            updateRecentActivity();
+            
+            // Refresh counts every 30 seconds for real-time updates
+            setInterval(() => {
+                updateModuleCount();
+                updateQuizCardCount();
+                updateActiveStudentsCount();
+                updateLearningProgress();
+            }, 30000); // 30 seconds
+            
+            // Refresh activity every minute
+            setInterval(updateRecentActivity, 60000);
+        });
+    </script>
+</head>
+<body>
+    <div class="container">
+        <!-- Sidebar -->
+        <aside class="sidebar">
+            <div class="logo-section">
+                <div class="logo-icon">
+                    <img src="logoini.png" alt="EduAdmin logo">
+                </div>
+                <div class="logo-text">
+                    <h1>   Ka-ani </h1>
+                    <p> <pre>&nbsp;ADMIN</pre></p>
+                </div>
+            </div>
+            
+            <nav class="nav-menu">
+                <a href="index.html" class="nav-item active">
+                    <span class="nav-icon">
+                        <svg width="20" height="20" viewBox="0 0 20 20" fill="none" xmlns="http://www.w3.org/2000/svg">
+                            <rect x="2" y="2" width="7" height="7" stroke="currentColor" stroke-width="1.5" fill="none"/>
+                            <rect x="11" y="2" width="7" height="7" stroke="currentColor" stroke-width="1.5" fill="none"/>
+                            <rect x="2" y="11" width="7" height="7" stroke="currentColor" stroke-width="1.5" fill="none"/>
+                            <rect x="11" y="11" width="7" height="7" stroke="currentColor" stroke-width="1.5" fill="none"/>
+                        </svg>
+                    </span>
+                    <span>Dashboard</span>
+                </a>
+                <a href="modules.html" class="nav-item">
+                    <span class="nav-icon">
+                        <svg width="20" height="20" viewBox="0 0 20 20" fill="none" xmlns="http://www.w3.org/2000/svg">
+                            <path d="M3 5C3 4.44772 3.44772 4 4 4H16C16.5523 4 17 4.44772 17 5V15C17 15.5523 16.5523 16 16 16H4C3.44772 16 3 15.5523 3 15V5Z" stroke="currentColor" stroke-width="1.5" fill="none"/>
+                            <path d="M6 4V16" stroke="currentColor" stroke-width="1.5"/>
+                        </svg>
+                    </span>
+                    <span>Modules</span>
+                </a>
+                <a href="quizzes.html" class="nav-item">
+                    <span class="nav-icon">
+                        <svg width="20" height="20" viewBox="0 0 20 20" fill="none" xmlns="http://www.w3.org/2000/svg">
+                            <rect x="3" y="3" width="14" height="14" rx="2" stroke="currentColor" stroke-width="1.5" fill="none"/>
+                            <path d="M10 7V10" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/>
+                            <circle cx="10" cy="13" r="0.5" fill="currentColor"/>
+                        </svg>
+                    </span>
+                    <span>Quizzes</span>
+                </a>
+                <a href="scores.html" class="nav-item">
+                    <span class="nav-icon">
+                        <svg width="20" height="20" viewBox="0 0 20 20" fill="none" xmlns="http://www.w3.org/2000/svg">
+                            <path d="M3 17L9 11L13 15L17 11" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+                            <path d="M17 11V15H13" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+                        </svg>
+                    </span>
+                    <span>Quiz Scores</span>
+                </a>
+                <a href="users.html" class="nav-item">
+                    <span class="nav-icon">
+                        <svg width="20" height="20" viewBox="0 0 20 20" fill="none" xmlns="http://www.w3.org/2000/svg">
+                            <path d="M17 21V19C17 17.9391 16.5786 16.9217 15.8284 16.1716C15.0783 15.4214 14.0609 15 13 15H5C3.93913 15 2.92172 15.4214 2.17157 16.1716C1.42143 16.9217 1 17.9391 1 19V21" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+                            <circle cx="9" cy="7" r="4" stroke="currentColor" stroke-width="1.5" fill="none"/>
+                            <path d="M23 21V19C22.9993 18.1137 22.7044 17.2528 22.1614 16.5523C21.6184 15.8519 20.8581 15.3516 20 15.13" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+                            <path d="M16 3.13C16.8604 3.35031 17.623 3.85071 18.1676 4.55232C18.7122 5.25392 19.0078 6.11683 19.0078 7.005C19.0078 7.89318 18.7122 8.75608 18.1676 9.45769C17.623 10.1593 16.8604 10.6597 16 10.88" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+                        </svg>
+                    </span>
+                    <span>Users</span>
+                </a>
+            </nav>
+            
+            <div class="admin-panel">
+                <p>Admin Panel</p>
+                <p class="version">Version 1.0</p>
+                <button onclick="logout()" class="logout-button">Logout</button>
+            </div>
+        </aside>
+        
+        <!-- Main Content -->
+        <main class="main-content">
+            <div class="content-header">
+                <div>
+                    <h2>Admin Dashboard</h2>
+                    <p class="subtitle">Welcome back! Here's what's happening with your e-learning platform.</p>
+                </div>
+            </div>
+            
+            <!-- Overview Cards -->
+            <div class="overview-cards">
+                <div class="card">
+                    <div class="card-content">
+                        <div class="card-info">
+                            <h3>Total Modules</h3>
+                            <p class="card-value" id="totalModulesCount">0</p>
+                        </div>
+                        <div class="card-icon green">
+                            <svg width="24" height="24" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
+                                <path d="M4 19.5C4 18.6716 4.67157 18 5.5 18H20" stroke="white" stroke-width="2" stroke-linecap="round"/>
+                                <path d="M6 4H20C21.1046 4 22 4.89543 22 6V18C22 19.1046 21.1046 20 20 20H6C4.89543 20 4 19.1046 4 18V5C4 4.44772 4.44772 4 5 4H6Z" stroke="white" stroke-width="2" fill="none"/>
+                            </svg>
+                        </div>
+                    </div>
+                </div>
+                
+                <div class="card">
+                    <div class="card-content">
+                        <div class="card-info">
+                            <h3>Total Quizzes</h3>
+                            <p class="card-value" id="totalQuizzesCount">0</p>
+                        </div>
+                        <div class="card-icon blue">
+                            <svg width="24" height="24" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
+                                <rect x="4" y="4" width="16" height="16" rx="2" stroke="white" stroke-width="2" fill="none"/>
+                                <path d="M12 8V12" stroke="white" stroke-width="2" stroke-linecap="round"/>
+                                <circle cx="12" cy="16" r="1" fill="white"/>
+                            </svg>
+                        </div>
+                    </div>
+                </div>
+                
+                <div class="card">
+                    <div class="card-content">
+                        <div class="card-info">
+                            <h3>Learning Progress</h3>
+                            <p class="card-value" id="learningProgressValue">0%</p>
+                            <div class="progress-bar-container">
+                                <div class="progress-bar" id="learningProgressBar">
+                                    <div class="progress-bar-fill" id="learningProgressFill" style="width: 0%"></div>
+                                </div>
+                            </div>
+                        </div>
+                        <div class="card-icon purple">
+                            <svg width="24" height="24" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
+                                <path d="M3 17L9 11L13 15L21 7" stroke="white" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+                                <path d="M21 7V11H17" stroke="white" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+                            </svg>
+                        </div>
+                    </div>
+                </div>
+                
+                <div class="card">
+                    <div class="card-content">
+                        <div class="card-info">
+                            <h3>Active Students</h3>
+                            <p class="card-value" id="activeStudentsCount">0</p>
+                        </div>
+                        <div class="card-icon orange">
+                            <svg width="24" height="24" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
+                                <path d="M17 21V19C17 17.9391 16.5786 16.9217 15.8284 16.1716C15.0783 15.4214 14.0609 15 13 15H5C3.93913 15 2.92172 15.4214 2.17157 16.1716C1.42143 16.9217 1 17.9391 1 19V21" stroke="white" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+                                <circle cx="9" cy="7" r="4" stroke="white" stroke-width="2" fill="none"/>
+                                <path d="M23 21V19C22.9993 18.1137 22.7044 17.2528 22.1614 16.5523C21.6184 15.8519 20.8581 15.3516 20 15.13" stroke="white" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+                                <path d="M16 3.13C16.8604 3.35031 17.623 3.85071 18.1676 4.55232C18.7122 5.25392 19.0078 6.11683 19.0078 7.005C19.0078 7.89318 18.7122 8.75608 18.1676 9.45769C17.623 10.1593 16.8604 10.6597 16 10.88" stroke="white" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+                            </svg>
+                        </div>
+                    </div>
+                </div>
+            </div>
+            
+            <!-- Bottom Section -->
+            <div class="bottom-section">
+                <!-- Quick Actions -->
+                <div class="quick-actions">
+                    <h3>Quick Actions</h3>
+                    <div class="action-buttons">
+                        <div class="action-button">
+                            <div class="action-icon green">
+                                <svg width="24" height="24" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
+                                    <path d="M4 19.5C4 18.6716 4.67157 18 5.5 18H20" stroke="white" stroke-width="2" stroke-linecap="round"/>
+                                    <path d="M6 4H20C21.1046 4 22 4.89543 22 6V18C22 19.1046 21.1046 20 20 20H6C4.89543 20 4 19.1046 4 18V5C4 4.44772 4.44772 4 5 4H6Z" stroke="white" stroke-width="2" fill="none"/>
+                                </svg>
+                            </div>
+                            <div class="action-content">
+                                <h4>Manage Modules</h4>
+                                <p>Create and edit learning modules</p>
+                            </div>
+                        </div>
+                        <div class="action-button">
+                            <div class="action-icon green">
+                                <svg width="24" height="24" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
+                                    <rect x="4" y="4" width="16" height="16" rx="2" stroke="white" stroke-width="2" fill="none"/>
+                                    <path d="M12 8V12" stroke="white" stroke-width="2" stroke-linecap="round"/>
+                                    <circle cx="12" cy="16" r="1" fill="white"/>
+                                </svg>
+                            </div>
+                            <div class="action-content">
+                                <h4>Manage Quizzes</h4>
+                                <p>Create and edit quiz questions</p>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+                
+                <!-- Recent Activity -->
+                <div class="recent-activity">
+                    <div class="recent-activity-header">
+                        <h3>Recent Activity</h3>
+                        <button class="refresh-activity-btn" onclick="clearRecentActivity()" title="Clear recent activity">
+                            <svg width="16" height="16" viewBox="0 0 16 16" fill="none" xmlns="http://www.w3.org/2000/svg">
+                                <path d="M2 2v4h4" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+                                <path d="M14 14v-4h-4" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+                                <path d="M2.5 9.5a5.5 5.5 0 0 0 9.5 3.889" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+                                <path d="M13.5 6.5A5.5 5.5 0 0 0 4 2.611" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+                            </svg>
+                            Clear
+                        </button>
+                    </div>
+                    <div class="activity-list" id="recentActivityList">
+                        <div class="activity-item loading">
+                            <span class="activity-dot green"></span>
+                            <span class="activity-text">Loading recent activity...</span>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </main>
+    </div>
+</body>
+</html>
+

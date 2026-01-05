@@ -1,0 +1,223 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Ka-ani Admin - Quizzes</title>
+    <link rel="stylesheet" href="styles.css">
+    <script src="config.js"></script>
+    <script src="auth.js"></script>
+</head>
+<body>
+    <div class="container">
+        <!-- Sidebar -->
+        <aside class="sidebar">
+            <div class="logo-section">
+                <div class="logo-icon">
+                    <img src="logoini.png" alt="EduAdmin logo">
+                </div>
+                <div class="logo-text">
+                    <h1>Ka-ani </h1>
+                    <p> <pre>&nbsp;ADMIN</pre></p>
+                </div>
+            </div>
+            
+            <nav class="nav-menu">
+                <a href="index.html" class="nav-item">
+                    <span class="nav-icon">
+                        <svg width="20" height="20" viewBox="0 0 20 20" fill="none" xmlns="http://www.w3.org/2000/svg">
+                            <rect x="2" y="2" width="7" height="7" stroke="currentColor" stroke-width="1.5" fill="none"/>
+                            <rect x="11" y="2" width="7" height="7" stroke="currentColor" stroke-width="1.5" fill="none"/>
+                            <rect x="2" y="11" width="7" height="7" stroke="currentColor" stroke-width="1.5" fill="none"/>
+                            <rect x="11" y="11" width="7" height="7" stroke="currentColor" stroke-width="1.5" fill="none"/>
+                        </svg>
+                    </span>
+                    <span>Dashboard</span>
+                </a>
+                <a href="modules.html" class="nav-item">
+                    <span class="nav-icon">
+                        <svg width="20" height="20" viewBox="0 0 20 20" fill="none" xmlns="http://www.w3.org/2000/svg">
+                            <path d="M3 5C3 4.44772 3.44772 4 4 4H16C16.5523 4 17 4.44772 17 5V15C17 15.5523 16.5523 16 16 16H4C3.44772 16 3 15.5523 3 15V5Z" stroke="currentColor" stroke-width="1.5" fill="none"/>
+                            <path d="M6 4V16" stroke="currentColor" stroke-width="1.5"/>
+                        </svg>
+                    </span>
+                    <span>Modules</span>
+                </a>
+                <a href="quizzes.html" class="nav-item active">
+                    <span class="nav-icon">
+                        <svg width="20" height="20" viewBox="0 0 20 20" fill="none" xmlns="http://www.w3.org/2000/svg">
+                            <rect x="3" y="3" width="14" height="14" rx="2" stroke="currentColor" stroke-width="1.5" fill="none"/>
+                            <path d="M10 7V10" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/>
+                            <circle cx="10" cy="13" r="0.5" fill="currentColor"/>
+                        </svg>
+                    </span>
+                    <span>Quizzes</span>
+                </a>
+                <a href="scores.html" class="nav-item">
+                    <span class="nav-icon">
+                        <svg width="20" height="20" viewBox="0 0 20 20" fill="none" xmlns="http://www.w3.org/2000/svg">
+                            <path d="M3 17L9 11L13 15L17 11" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+                            <path d="M17 11V15H13" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+                        </svg>
+                    </span>
+                    <span>Quiz Scores</span>
+                </a>
+                <a href="users.html" class="nav-item">
+                    <span class="nav-icon">
+                        <svg width="20" height="20" viewBox="0 0 20 20" fill="none" xmlns="http://www.w3.org/2000/svg">
+                            <path d="M17 21V19C17 17.9391 16.5786 16.9217 15.8284 16.1716C15.0783 15.4214 14.0609 15 13 15H5C3.93913 15 2.92172 15.4214 2.17157 16.1716C1.42143 16.9217 1 17.9391 1 19V21" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+                            <circle cx="9" cy="7" r="4" stroke="currentColor" stroke-width="1.5" fill="none"/>
+                            <path d="M23 21V19C22.9993 18.1137 22.7044 17.2528 22.1614 16.5523C21.6184 15.8519 20.8581 15.3516 20 15.13" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+                            <path d="M16 3.13C16.8604 3.35031 17.623 3.85071 18.1676 4.55232C18.7122 5.25392 19.0078 6.11683 19.0078 7.005C19.0078 7.89318 18.7122 8.75608 18.1676 9.45769C17.623 10.1593 16.8604 10.6597 16 10.88" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+                        </svg>
+                    </span>
+                    <span>Users</span>
+                </a>
+            </nav>
+            
+            <div class="admin-panel">
+                <p>Admin Panel</p>
+                <p class="version">Version 1.0</p>
+                <button onclick="logout()" class="logout-button">Logout</button>
+            </div>
+        </aside>
+        
+        <!-- Main Content -->
+        <main class="main-content">
+            <div class="content-header">
+                <div>
+                    <h2>Quizzes</h2>
+                    <p class="subtitle">Manage your quiz questions</p>
+                </div>
+                <button class="add-button" onclick="openQuizModal()">
+                    <span>+</span> Add Quiz
+                </button>
+            </div>
+            
+            <div id="emptyStateContainer" class="empty-state">
+                <p>No quizzes yet. Create your first quiz to get started!</p>
+            </div>
+            
+            <!-- Question List Section -->
+            <div id="questionListSection" class="question-list-section" style="display: none;">
+                <h3 class="section-title">Question List</h3>
+                <div id="questionList" class="question-list">
+                </div>
+            </div>
+        </main>
+    </div>
+    
+    <!-- Quiz Modal -->
+    <div id="quizModal" class="modal-overlay">
+        <div class="modal-content quiz-modal-content">
+            <div class="modal-header">
+                <h3>Quiz Management – Agriculture & Fisheries</h3>
+                <button class="modal-close" onclick="closeQuizModal()">
+                    <svg width="20" height="20" viewBox="0 0 20 20" fill="none" xmlns="http://www.w3.org/2000/svg">
+                        <path d="M15 5L5 15M5 5L15 15" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>
+                    </svg>
+                </button>
+            </div>
+            
+            <div class="quiz-form-section">
+                <h3 class="section-title">Question Information</h3>
+                
+                <form id="quizForm" class="quiz-form">
+                    <div class="form-row">
+                        <div class="form-group">
+                            <label for="quizModule">Module *</label>
+                            <select id="quizModule" name="module" required>
+                                <option value="">Select a module</option>
+                            </select>
+                        </div>
+                        
+                        <div class="form-group">
+                            <label for="quizCategory">Category *</label>
+                            <select id="quizCategory" name="category" required>
+                                <option value="">Select category</option>
+                                <option value="Agriculture">Agriculture</option>
+                                <option value="Fisheries">Fisheries</option>
+                            </select>
+                        </div>
+                    </div>
+                    
+                    <div class="form-group">
+                        <label for="quizDifficulty">Difficulty Level *</label>
+                        <select id="quizDifficulty" name="difficulty" required>
+                            <option value="">Select difficulty</option>
+                            <option value="Easy">Easy</option>
+                            <option value="Medium">Medium</option>
+                            <option value="Hard">Hard</option>
+                        </select>
+                    </div>
+                    
+                    <div class="form-group">
+                        <label for="quizQuestion">Question Text *</label>
+                        <textarea id="quizQuestion" name="question" rows="4" required placeholder="Enter your question here..."></textarea>
+                    </div>
+                    
+                    <div class="form-group">
+                        <label for="quizImage">Optional Image Upload</label>
+                        <div class="image-upload-group">
+                            <input type="text" id="quizImage" name="imageUrl" placeholder="Enter image URL">
+                            <button type="button" class="upload-button" onclick="document.getElementById('imageFileInput').click()">
+                                <svg width="20" height="20" viewBox="0 0 20 20" fill="none" xmlns="http://www.w3.org/2000/svg">
+                                    <path d="M10 3V13M10 13L6 9M10 13L14 9" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+                                    <path d="M3 16H17" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>
+                                </svg>
+                            </button>
+                            <input type="file" id="imageFileInput" accept="image/*" style="display: none;" onchange="handleImageUpload(event)">
+                        </div>
+                    </div>
+                    
+                    <!-- Answer Choices Section -->
+                    <div class="answer-choices-section">
+                        <h3 class="section-title">Answer Choices</h3>
+                        <div class="choices-container">
+                            <div class="choice-item">
+                                <input type="radio" id="choiceA" name="correctAnswer" value="A" required>
+                                <label for="choiceA" class="choice-label">Choice A</label>
+                                <input type="text" id="choiceAText" name="choiceA" placeholder="Enter choice A" required>
+                            </div>
+                            
+                            <div class="choice-item">
+                                <input type="radio" id="choiceB" name="correctAnswer" value="B">
+                                <label for="choiceB" class="choice-label">Choice B</label>
+                                <input type="text" id="choiceBText" name="choiceB" placeholder="Enter choice B" required>
+                            </div>
+                            
+                            <div class="choice-item">
+                                <input type="radio" id="choiceC" name="correctAnswer" value="C">
+                                <label for="choiceC" class="choice-label">Choice C</label>
+                                <input type="text" id="choiceCText" name="choiceC" placeholder="Enter choice C" required>
+                            </div>
+                            
+                            <div class="choice-item">
+                                <input type="radio" id="choiceD" name="correctAnswer" value="D">
+                                <label for="choiceD" class="choice-label">Choice D</label>
+                                <input type="text" id="choiceDText" name="choiceD" placeholder="Enter choice D" required>
+                            </div>
+                        </div>
+                        <p class="choice-instruction">Select the radio button next to the correct answer.</p>
+                    </div>
+                    
+                    <!-- Explanation Section -->
+                    <div class="explanation-section">
+                        <h3 class="section-title">Explanation (Optional)</h3>
+                        <textarea id="quizExplanation" name="explanation" rows="4" placeholder="Provide an explanation for the correct answer (optional)."></textarea>
+                    </div>
+                    
+                    <!-- Action Buttons -->
+                    <div class="form-actions">
+                        <button type="submit" class="save-button">Save Question</button>
+                        <button type="button" class="clear-button" onclick="clearQuizForm()">Clear Form</button>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+    
+    <script src="quizzes.js"></script>
+</body>
+</html>
+
